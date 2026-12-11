@@ -1,31 +1,42 @@
 # TARIQ Telefonie
 
-Eigenständiges Repository für die zukünftige Telefonie-Plattform der TARIQ IT Consulting.
+Eigenständiges Repository für die Telefonie-Plattform der TARIQ IT Consulting: Asterisk-PBX mit Telekom-Anbindung, Webverwaltung mit Browser-Telefon und native Telefon-App.
 
-## Architektur
-- **Telefonie-Backend:** geplant: Asterisk / FreePBX oder kompatible SIP-PBX in isolierter Umgebung
-- **Telekom:** drei vorhandene Rufnummern in Friedberg, SIP-Anbindung noch nicht eingerichtet oder getestet
-- **Verwaltungsportal:** separates Repository `raheel5599/verwaltung`, Menüpunkt **Telefonie** (zunächst reine Vorbereitung)
-- **Hosting:** zunächst isoliert auf Hetzner, später Umzug auf eigenen Linux-Server in Friedberg
-- **Netzwerk:** UniFi Cloud Gateway Fiber, mit bestehender WireGuard-Verbindung zu Hetzner
+## Aufbau
+- **Telefonanlage:** Asterisk mit PJSIP (`asterisk/`, `compose.asterisk.yml`), Telekom-Anbindung über den Friedberger Anschluss und WireGuard (`friedberg-gateway/`)
+- **Webverwaltung:** Node-Server `server.mjs` mit Oberfläche unter `public/` (Container `telefonie-web` in `compose.web.yml`, nur über VPN erreichbar)
+- **Browser-Telefon:** Anrufen und Annehmen direkt im Browser (`public/phone.js`, `phone-service.mjs`)
+- **Mobile App:** Flutter-App für Android und iOS (`mobile/`)
+- **Host-Helfer:** Status, Rufziele, Öffnungszeiten, Ansagen und Anrufliste (`deployment/`)
 
-## Geplante Funktionen
-1. Rufnummern und SIP-Trunks konfigurieren
-2. Weiterleitungen: sofort, besetzt, nicht erreichbar, Zeitpläne
-3. Interne Nebenstellen und Rufgruppen
-4. Anrufprotokolle, Voicemail und optional Sprachmenüs
-5. Geschützte API für das Verwaltungsportal
+## Funktionen der Webverwaltung
+- Übersicht mit Live-Status von Telekom-Registrierungen, Nebenstellen, Asterisk AMI und WireGuard
+- Drei Firmenrufnummern mit eigener Bezeichnung
+- Weiterleitungen je Firma: interne Nebenstelle, Browser-Telefon oder externe deutsche Rufnummer
+- Öffnungszeiten je Firma inklusive „Heute geschlossen“ und eigener Geschlossen-Ansage (deutsche Sprachausgabe mit Piper)
+- Anrufliste mit Filtern, Suche und Zeitraum (letzte 90 Tage)
+- Telefonzugänge für Mitarbeiter mit fester Firmennummer, Halten mit Wartemusik oder Ansage, Vermittlung
+- Export der Einstellungen als JSON (ohne Passwörter und Audiodateien)
 
-## Aktueller Status
-**Grundgerüst – keine produktive Telefonie.** Es sind keine Rufnummern registriert, keine Anrufe möglich und keine Weiterleitungen aktiv. Die vorhandenen Telekom-Rufnummern sind noch nicht auf die PBX geschaltet.
+Details zu den einzelnen Bereichen stehen in `deployment/*.md` und `docs/`.
+
+## Offen
+- Regeln für „Besetzt“ und „Nicht gemeldet“
+- Feiertage und Urlaubszeiträume bei den Öffnungszeiten
+- Anrufaufzeichnung und Voicemail
+
+## Entwicklung und Prüfung
+
+```sh
+node --test tests/*.mjs
+python3 -m pytest tests
+```
+
+`tests/test-speech-runtime.mjs` benötigt eine lokale Piper-Installation und schlägt ohne sie fehl.
 
 ## Sicherheit und Betrieb
 - Keine SIP-Passwörter, Telekom-Zugangsdaten, API-Tokens oder Anrufdaten ins Repository.
 - Keine ungeschützten SIP-/Administrationsports öffentlich freigeben.
 - PBX getrennt von den produktiven Webanwendungen betreiben.
-- Verbindungsversuche zunächst im Testbetrieb durchführen; Telekom-SIP-Betrieb über Friedberger Anschluss verifizieren.
-- Verwaltungs-API erst nach Authentifizierung, Protokollierung und Berechtigungsmodell aktivieren.
+- Statusdaten werden nie simuliert: Unbekannte Werte zeigt die Oberfläche als unbekannt an.
 - Für Betrieb: sichere Updates, Backups, Firewall- und Notrufkonzept.
-
-## Integration mit TARIQ Verwaltung
-Das Portal zeigt zunächst ausdrücklich **Nicht verbunden / In Vorbereitung**. Erst später werden echte Status- und Konfigurationsdaten über einen abgesicherten Server-zu-Server-Zugang synchronisiert.

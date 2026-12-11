@@ -13,5 +13,5 @@ assert(!element.innerHTML.includes('Firmenbezeichnung'));
 assert(!element.innerHTML.includes('Absenderrufnummer<select'));
 assert(element.innerHTML.includes('&lt;Office&gt;'));
 assert(element.innerHTML.includes('Einstellungen')); 
-assert.equal(ctx.document.title,'TARIQ Telefonie · phone');
+assert.equal(ctx.document.title,'TARIQ Telefonie · Telefon');
 console.log('Phone-only role is forced to its assigned telephone even when requesting a settings URL.');
