@@ -4,7 +4,7 @@ Eigenständiges Repository für die Telefonie-Plattform der TARIQ IT Consulting:
 
 ## Aufbau
 - **Telefonanlage:** Asterisk mit PJSIP (`asterisk/`, `compose.asterisk.yml`), Telekom-Anbindung über den Friedberger Anschluss und WireGuard (`friedberg-gateway/`)
-- **Webverwaltung:** Node-Server `server.mjs` mit Oberfläche unter `public/` (Container `telefonie-web` in `compose.web.yml`, nur über VPN erreichbar)
+- **Webverwaltung:** Node-Server `server.mjs` mit Oberfläche unter `public/` (Container `telefonie-web` in `compose.web.yml`)
 - **Browser-Telefon:** Anrufen und Annehmen direkt im Browser (`public/phone.js`, `phone-service.mjs`)
 - **Mobile App:** Flutter-App für Android und iOS (`mobile/`)
 - **Host-Helfer:** Status, Rufziele, Öffnungszeiten, Ansagen und Anrufliste (`deployment/`)
