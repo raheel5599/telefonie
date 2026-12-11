@@ -143,5 +143,61 @@ class HoursTests(unittest.TestCase):
         self.assertEqual(routes.incoming_apps(output), apps)
         self.assertEqual(routes.parse_live(output), mappings)
 
+
+class HolidayTests(unittest.TestCase):
+    def test_easter_and_hesse_holidays(self):
+        self.assertEqual(hours.easter_sunday(2026), datetime.date(2026, 4, 5))
+        self.assertEqual(hours.easter_sunday(2027), datetime.date(2027, 3, 28))
+        self.assertEqual(hours.easter_sunday(2028), datetime.date(2028, 4, 16))
+        days = dict((d.isoformat(), n) for d, n in hours.hesse_holidays(2026))
+        self.assertEqual(len(days), 12)
+        self.assertEqual(days['2026-04-03'], 'Karfreitag')
+        self.assertEqual(days['2026-05-14'], 'Christi Himmelfahrt')
+        self.assertEqual(days['2026-06-04'], 'Fronleichnam')
+        self.assertEqual(days['2026-10-03'], 'Tag der Deutschen Einheit')
+        self.assertNotIn('2026-11-01', days)  # Allerheiligen is not a holiday in Hesse
+
+    def test_flag_is_only_stored_when_enabled(self):
+        p = hours.default_profile()
+        self.assertNotIn('holidays', hours.validate_profile(p))
+        self.assertNotIn('holidays', hours.validate_profile({**p, 'holidays': False}))
+        self.assertTrue(hours.validate_profile({**p, 'holidays': True})['holidays'])
+        with self.assertRaises(ValueError):
+            hours.validate_profile({**p, 'holidays': 'yes'})
+
+    def test_existing_plans_compile_unchanged(self):
+        p = active_profile()
+        before = hours.compile_program(LINE, '100', p, 1)
+        again = hours.compile_program(LINE, '100', hours.validate_profile({**p, 'holidays': False}), 1,
+                                      today=datetime.date(2030, 1, 1))
+        self.assertEqual(before, again)
+
+    def test_holiday_closes_open_plan_and_always_open_line(self):
+        today = datetime.date(2026, 12, 11)
+        for enabled in (True, False):
+            p = hours.default_profile()
+            p['enabled'] = enabled
+            p['holidays'] = True
+            app, context, program = hours.compile_program(LINE, '100', p, 1, today=today)
+            self.assertTrue(app.startswith('Gosub(tariq-hours-'))
+            self.assertEqual(execute(program, instant('2026-12-25', '10:00')), 'closed')
+            self.assertEqual(execute(program, instant('2027-03-26', '10:00')), 'closed')  # Karfreitag 2027
+            self.assertEqual(execute(program, instant('2026-12-23', '10:00')), 'open')
+            self.assertFalse(hours.is_open(p, instant('2026-12-25', '10:00')))
+            self.assertTrue(hours.is_open(p, instant('2026-12-23', '10:00')))
+
+    def test_new_year_gets_new_context(self):
+        p = active_profile()
+        p['holidays'] = True
+        _, first, _ = hours.compile_program(LINE, '100', p, 1, today=datetime.date(2026, 12, 31))
+        _, same, _ = hours.compile_program(LINE, '100', p, 1, today=datetime.date(2026, 6, 1))
+        _, second, _ = hours.compile_program(LINE, '100', p, 1, today=datetime.date(2027, 1, 1))
+        self.assertEqual(first, same)
+        self.assertNotEqual(first, second)
+
+    def test_upcoming_holidays_cross_year(self):
+        upcoming = hours.upcoming_holidays(datetime.date(2026, 12, 27))
+        self.assertEqual([h['date'] for h in upcoming], ['2027-01-01', '2027-03-26', '2027-03-28'])
+
 if __name__ == '__main__':
     unittest.main()

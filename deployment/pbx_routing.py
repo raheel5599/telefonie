@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from business_hours import all_profiles, compile_program, is_open, TZ
+from business_hours import all_profiles, compile_program, is_open, upcoming_holidays, TZ
 from route_targets import normalize_target, dial_app, target_from_dial, validate_outbound
 
 LINES = ('+4960316868187', '+4960316843466', '+4960316871811')
@@ -89,9 +89,11 @@ def parse_live(output):
             result[number] = target
         else:
             context = app.split('(', 1)[1].split(',', 1)[0]
-            targets = [target_from_dial(a) for a in programs.get((context, number), {}).values()]
+            program = programs.get((context, number), {})
+            targets = [target_from_dial(program[p]) for p in sorted(program)]
             targets = [target for target in targets if target]
-            if len(targets) != 1:
+            # One target, or the target followed by its no-answer fallback.
+            if not 1 <= len(targets) <= 2:
                 raise ValueError('Zeitregel enthält kein eindeutiges Rufziel.')
             result[number] = targets[0]
     return result
@@ -341,7 +343,8 @@ def routing_tick():
             desired_profiles = all_profiles(request.get('hours', profiles), LINES)
             if desired_profiles != profiles and not ready:
                 raise ValueError('Die Geschlossen-Ansagen sind noch nicht bereit.')
-        if any(target not in EXTENSIONS for target in desired.values()):
+        fallback_targets = [p['fallback']['target'] for p in desired_profiles.values() if p.get('fallback')]
+        if any(target not in EXTENSIONS for target in list(desired.values()) + fallback_targets):
             validate_outbound(parse_programs(output))
         apps, programs, managed = compile_all(desired, desired_profiles)
         if programs and not ready:
@@ -387,6 +390,7 @@ def routing_tick():
         status = {'checkedAt': now(), 'available': True, 'mappings': current,
                   'hours': desired_profiles, 'hoursReady': ready, 'hoursConfigured': configured_hours, 'announcements': announcements,
                   'today': local_now.date().isoformat(), 'timezone': 'Europe/Berlin',
+                  'upcomingHolidays': upcoming_holidays(local_now.date()),
                   'open': {n: is_open(desired_profiles[n], local_now) for n in LINES},
                   'revision': revision(current, desired_profiles, announcements), 'lastRequest': last}
         publish(status, request.get('id') if request else None)

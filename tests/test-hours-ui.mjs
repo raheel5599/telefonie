@@ -23,6 +23,16 @@ assert.equal(profile.week[2].enabled,false);
 html=vm.runInContext('screens.hours()',ctx);
 assert(html.includes('Aktuell geöffnet'));
 assert(html.includes('Nebenstelle 100'));
+assert(html.includes('name="holidays"'));
+assert(!html.includes('name="holidays" type="checkbox" checked'));
+ctx.input.hours={'+4960316868187':{enabled:true,holidays:true,closedDate:null,week:Array.from({length:7},(_,i)=>({enabled:i<5,start:'09:00',end:'17:00'}))}};
+ctx.input.hoursConfigured=['+4960316868187'];
+ctx.input.upcomingHolidays=[{date:'2026-12-25',name:'1. Weihnachtstag'},{date:'2026-12-26',name:'2. Weihnachtstag'}];
+vm.runInContext('routingState=input',ctx);
+html=vm.runInContext('screens.hours()',ctx);
+assert(html.includes('name="holidays" type="checkbox" checked'));
+assert(html.includes('Feiertage geschlossen'));
+assert(html.includes('1. Weihnachtstag (Fr., 25.12.2026)'));
 
 const server=fs.readFileSync('server.mjs','utf8');
 const code=server.slice(server.indexOf('function todayBerlin()'),server.indexOf('const files='));
@@ -37,6 +47,19 @@ env.input={enabled:true,closedToday:false,week:week.map((v,i)=>i? v:{...v,start:
 assert.throws(()=>vm.runInContext('validateHours(input)',env),/Endzeit/);
 env.input={enabled:true,closedToday:false,week:week.slice(1)};
 assert.throws(()=>vm.runInContext('validateHours(input)',env),/sieben/);
+env.input={enabled:false,closedToday:false,holidays:true,week};
+assert.equal(vm.runInContext('validateHours(input)',env).holidays,true);
+env.input={enabled:false,closedToday:false,week};
+assert(!('holidays' in vm.runInContext('validateHours(input)',env)));
+env.input={enabled:false,closedToday:false,holidays:'ja',week};
+assert.throws(()=>vm.runInContext('validateHours(input)',env),/Feiertag/);
+env.allowedLines=['+4960316868187','+4960316843466','+4960316871811'];env.allowedExtensions=['100','101','102','800'];
+env.input={enabled:false,closedToday:false,week,fallback:{target:'0170 5996911',after:20}};
+assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('validateHours(input)',env).fallback)),{target:'+491705996911',after:20});
+for(const fallback of [{target:'0170 5996911',after:12},{target:'06031 6843466',after:20},{target:'0170 5996911'},{target:'0900 123456',after:20}]){
+ env.input={enabled:false,closedToday:false,week,fallback};
+ assert.throws(()=>vm.runInContext('validateHours(input)',env));
+}
 console.log('Hours UI, draft migration and server validation tests passed.');
 
 const audioCode=server.slice(server.indexOf('function audioRange('),server.indexOf('function todayBerlin()'));

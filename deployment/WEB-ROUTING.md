@@ -43,3 +43,22 @@ Aufträge /data/pbx-routing-request.json und Ergebnisse /data/pbx-routing.json
 enthalten nur die drei Firmennummern, Ziele und Statusdaten. Der Webcontainer
 erhält keinen Docker-Socket. Sicherungen liegen neben der Host-extensions.conf
 als extensions.conf.backup-web-*.
+
+## Weiterleitung bei Nichtmelden
+
+Pro Firma kann unter Weiterleitungen ein Ausweichziel gesetzt werden: eine Nebenstelle,
+ein Browser-Telefon oder eine reguläre deutsche Rufnummer. Gespeichert wird es im
+Öffnungszeiten-Profil der Firma (`fallback: {target, after}`) und über denselben
+versionierten Änderungsauftrag übernommen.
+
+Ist ein Ausweichziel gesetzt, läuft die Firma immer über einen generierten
+`tariq-hours-*`-Kontext. Das Rufziel klingelt `after` Sekunden (15, 20, 25 oder 30).
+Bei Nichtmelden, Besetzt oder nicht erreichbarem Telefon wählt Asterisk danach das
+Ausweichziel. `GotoIf(${DIALSTATUS}=ANSWER)` stellt sicher, dass ein angenommenes
+Gespräch nie weitergeleitet wird. Öffnungszeiten und Feiertage greifen davor; außerhalb
+der Zeiten hört der Anrufer die Geschlossen-Ansage.
+
+Das Live-Rufziel ist immer der erste Dial-Aufruf im Kontext, das Ausweichziel der zweite.
+Ohne Ausweichziel bleibt die Eingangsregel unverändert ein direkter Dial mit 30 Sekunden.
+Externe Ausweichziele laufen über den bestätigten Telekom-Ausgang mit der
+Fahrdienst-Nummer als Absender.
