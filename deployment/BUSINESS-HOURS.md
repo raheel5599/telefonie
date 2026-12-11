@@ -7,6 +7,15 @@ Ein deaktivierter Wochenplan lässt Anrufe durchgehend zum gewählten Rufziel.
 „Heute geschlossen“ überschreibt den Wochenplan nur für das gespeicherte deutsche
 Kalenderdatum und läuft um Mitternacht automatisch aus.
 
+„An Feiertagen geschlossen“ schließt pro Firma an allen gesetzlichen Feiertagen in
+Hessen: Neujahr, Karfreitag, Oster- und Pfingstsonntag, Oster- und Pfingstmontag,
+1. Mai, Christi Himmelfahrt, Fronleichnam, 3. Oktober und beide Weihnachtstage.
+Der Schalter wirkt auch ohne aktivierten Wochenplan. Der Wählplan enthält die Daten
+des laufenden und des folgenden Jahres. Die Jahreszahlen gehören zum Kontextnamen,
+deshalb legt der Minutenabgleich zum Jahreswechsel einen neuen Kontext an und schaltet
+um, statt einen aktiven Kontext zu verändern. Pläne ohne den Schalter erzeugen
+unverändert denselben Wählplan wie vorher.
+
 ## Aktivierung
 
 Alte routing-plans.json-Einträge erscheinen nur als nicht aktivierte Entwürfe.

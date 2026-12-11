@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from business_hours import all_profiles, compile_program, is_open, TZ
+from business_hours import all_profiles, compile_program, is_open, upcoming_holidays, TZ
 from route_targets import normalize_target, dial_app, target_from_dial, validate_outbound
 
 LINES = ('+4960316868187', '+4960316843466', '+4960316871811')
@@ -387,6 +387,7 @@ def routing_tick():
         status = {'checkedAt': now(), 'available': True, 'mappings': current,
                   'hours': desired_profiles, 'hoursReady': ready, 'hoursConfigured': configured_hours, 'announcements': announcements,
                   'today': local_now.date().isoformat(), 'timezone': 'Europe/Berlin',
+                  'upcomingHolidays': upcoming_holidays(local_now.date()),
                   'open': {n: is_open(desired_profiles[n], local_now) for n in LINES},
                   'revision': revision(current, desired_profiles, announcements), 'lastRequest': last}
         publish(status, request.get('id') if request else None)

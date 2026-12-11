@@ -158,7 +158,8 @@ function validateHours(raw){
    !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(day.end)||day.start>=day.end)throw Error('Die Endzeit muss nach der Startzeit liegen. Nachtzeiten bitte auf zwei Tage aufteilen.');
   return {enabled:day.enabled,start:day.start,end:day.end};
  });
- return {enabled:raw.enabled,closedDate:raw.closedToday?todayBerlin():null,week};
+ if(raw.holidays!==undefined&&typeof raw.holidays!=='boolean')throw Error('Ungültige Feiertagseinstellung.');
+ return {enabled:raw.enabled,closedDate:raw.closedToday?todayBerlin():null,week,...(raw.holidays?{holidays:true}:{})};
 }
 
 function readRouting(){

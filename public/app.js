@@ -91,6 +91,8 @@ const forwardView=()=>head('Weiterleitungen','Für jede Firma zwischen interner 
 
 
 const weekNames=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const holidayDate=new Intl.DateTimeFormat('de-DE',{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const holidayHint=()=>{const next=(routingState?.upcomingHolidays||[]).slice(0,3);return next.length?' Nächste: '+next.map(h=>esc(h.name)+' ('+esc(holidayDate.format(new Date(h.date+'T00:00:00Z')))+')').join(', ')+'.':''};
 function profileFor(line){
  if(hoursDraft[line])return hoursDraft[line];
  let p=routingState?.hours?.[line];
@@ -99,7 +101,7 @@ function profileFor(line){
   p={enabled:false,closedDate:null,week:weekNames.map((_,i)=>({enabled:old.days?.includes(i)||false,start:old.start||'09:00',end:old.end||'17:00'}))};
  }
  p=p||{enabled:false,closedDate:null,week:weekNames.map((_,i)=>({enabled:i<5,start:'09:00',end:'17:00'}))};
- return {enabled:p.enabled,closedToday:!!p.closedDate&&p.closedDate===routingState?.today,week:p.week.map(d=>({...d}))};
+ return {enabled:p.enabled,holidays:!!p.holidays,closedToday:!!p.closedDate&&p.closedDate===routingState?.today,week:p.week.map(d=>({...d}))};
 }
 
 const standardAnnouncement=line=>'Willkommen bei '+(line.defaultLabel||line.label)+'. Sie rufen außerhalb unserer Öffnungszeiten an. Bitte versuchen Sie es zu unseren Geschäftszeiten erneut. Vielen Dank.';
@@ -125,7 +127,7 @@ function hoursView(){
  '<div class="hours-companies">'+lines.map(x=>'<button type="button" class="hours-company '+(hoursLine===x.e164?'selected':'')+'" data-hours-line="'+x.e164+'" aria-pressed="'+(hoursLine===x.e164)+'"><span class="eyebrow">FIRMENPROFIL</span><strong>'+esc(x.label)+'</strong><small>'+esc(formatNumber(x.e164))+'</small>'+pill(routingState?.available?(routingState.open?.[x.e164]?'Geöffnet':'Geschlossen'):'Nicht geprüft',routingState?.available&&routingState.open?.[x.e164]?'good':'neutral')+'</button>').join('')+'</div>'+
  '<div class="forward-info"><span class="status-dot"></span><span>'+esc(routingState?.pending?'Einstellungen werden übernommen · dies dauert bis zu einer Minute.':ready?'Deutsche Ortszeit · Sommer- und Winterzeit werden automatisch berücksichtigt.':routingState?.note||'Ansagen und Zeitregeln werden vorbereitet.')+'</span></div>'+
  '<p class="forward-message" role="status" aria-live="polite">'+esc(routeMessage)+'</p>'+
- '<div class="hours-editor-grid">'+panel(esc(line.label)+' · Wochenplan','<form id="hours-form" class="panel-pad hours-form" data-line="'+line.e164+'"><div class="hours-state">'+pill(state,ready&&routingState.open?.[line.e164]?'good':'neutral')+'<span>'+esc(saved?.closedDate===routingState?.today?'Heute manuell geschlossen':saved?.enabled?'Wochenplan aktiv':'Ohne Wochenplan durchgehend erreichbar')+'</span></div><fieldset '+(disabled?'disabled':'')+'><label class="hours-toggle"><span><strong>Öffnungszeiten aktivieren</strong><small>Außerhalb dieser Zeiten hören Anrufer die Geschlossen-Ansage.</small></span><input name="hoursEnabled" type="checkbox" '+(p.enabled?'checked':'')+'></label><div class="hours-week">'+p.week.map((d,i)=>'<div class="hours-day"><label><input type="checkbox" name="day'+i+'" '+(d.enabled?'checked':'')+'> '+weekNames[i]+'</label><div class="hours-times"><input aria-label="'+weekNames[i]+' von" type="time" name="start'+i+'" value="'+esc(d.start)+'" required><span>bis</span><input aria-label="'+weekNames[i]+' bis" type="time" name="end'+i+'" value="'+esc(d.end)+'" required></div></div>').join('')+'</div><label class="hours-toggle hours-today"><span><strong>Heute geschlossen</strong><small>Gilt nur heute. Ab Mitternacht greift wieder der Wochenplan.</small></span><input name="closedToday" type="checkbox" '+(p.closedToday?'checked':'')+'></label><button class="save-number" type="submit">Speichern & aktivieren</button></fieldset><p class="page-text">Ohne aktivierte Öffnungszeiten klingeln Anrufe am gewählten Rufziel. Alte Zeitplan-Entwürfe werden erst mit diesem Button übernommen.</p></form>')+
+ '<div class="hours-editor-grid">'+panel(esc(line.label)+' · Wochenplan','<form id="hours-form" class="panel-pad hours-form" data-line="'+line.e164+'"><div class="hours-state">'+pill(state,ready&&routingState.open?.[line.e164]?'good':'neutral')+'<span>'+esc(saved?.closedDate===routingState?.today?'Heute manuell geschlossen':saved?.enabled?'Wochenplan aktiv'+(saved?.holidays?' · Feiertage geschlossen':''):saved?.holidays?'Durchgehend erreichbar · Feiertage geschlossen':'Ohne Wochenplan durchgehend erreichbar')+'</span></div><fieldset '+(disabled?'disabled':'')+'><label class="hours-toggle"><span><strong>Öffnungszeiten aktivieren</strong><small>Außerhalb dieser Zeiten hören Anrufer die Geschlossen-Ansage.</small></span><input name="hoursEnabled" type="checkbox" '+(p.enabled?'checked':'')+'></label><div class="hours-week">'+p.week.map((d,i)=>'<div class="hours-day"><label><input type="checkbox" name="day'+i+'" '+(d.enabled?'checked':'')+'> '+weekNames[i]+'</label><div class="hours-times"><input aria-label="'+weekNames[i]+' von" type="time" name="start'+i+'" value="'+esc(d.start)+'" required><span>bis</span><input aria-label="'+weekNames[i]+' bis" type="time" name="end'+i+'" value="'+esc(d.end)+'" required></div></div>').join('')+'</div><label class="hours-toggle hours-holidays"><span><strong>An Feiertagen geschlossen</strong><small>Gesetzliche Feiertage in Hessen, auch ohne aktivierten Wochenplan.'+holidayHint()+'</small></span><input name="holidays" type="checkbox" '+(p.holidays?'checked':'')+'></label><label class="hours-toggle hours-today"><span><strong>Heute geschlossen</strong><small>Gilt nur heute. Ab Mitternacht greift wieder der Wochenplan.</small></span><input name="closedToday" type="checkbox" '+(p.closedToday?'checked':'')+'></label><button class="save-number" type="submit">Speichern & aktivieren</button></fieldset><p class="page-text">Ohne aktivierte Öffnungszeiten klingeln Anrufe am gewählten Rufziel. Alte Zeitplan-Entwürfe werden erst mit diesem Button übernommen.</p></form>')+
  panel('Geschlossen-Ansage','<div class="panel-pad">'+announcementForm(line)+'<div class="forward-current"><span>Rufziel während der Öffnungszeiten</span><strong>'+esc(activeRoute(line)?targetLabel(activeRoute(line)):'Noch nicht abrufbar')+'</strong></div></div>')+'</div>';
 }
 
@@ -322,7 +324,7 @@ setInterval(()=>{if(pollingActive())loadRoutes()},30000);
 window.addEventListener('hashchange',()=>{if(['#forwards','#hours','#numbers'].includes(location.hash)&&document.body.classList.contains('authenticated'))loadRoutes()});
 
 function captureHours(form){
- return {enabled:form.elements.hoursEnabled.checked,closedToday:form.elements.closedToday.checked,
+ return {enabled:form.elements.hoursEnabled.checked,holidays:form.elements.holidays.checked,closedToday:form.elements.closedToday.checked,
   week:weekNames.map((_,i)=>({enabled:form.elements['day'+i].checked,start:form.elements['start'+i].value,end:form.elements['end'+i].value}))};
 }
 main.addEventListener('input',e=>{const form=e.target.closest('#hours-form');if(form)hoursDraft[form.dataset.line]=captureHours(form)});
