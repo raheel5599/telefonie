@@ -57,7 +57,7 @@ vm.runInContext("routingState={available:true,mappings:{'+4960316868187':'+49170
 html=vm.runInContext('screens.forwards()',ctx);
 assert(html.includes('Externe Nummer'));
 assert(html.includes('name="externalNumber"'));
-assert(html.includes('Extern: +491705996911'));
+assert(html.includes('Extern: 0170 5996911'));
 assert(html.includes('value="+491705996911"'));
 assert(html.includes('Deine Öffnungszeiten bleiben aktiv.'));
 console.log('External target selector, canonical phone storage and active destination display passed.');
