@@ -170,3 +170,11 @@ nav button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;st
 @media(max-width:720px){.live-toolbar button{margin-left:0}}
 @media(max-width:620px){.item:has(.line-status) .item-text{flex-basis:calc(100% - 70px)}}
 .hours-holidays{margin-bottom:10px}
+/* Weiterleitung bei Nichtmelden */
+.fallback-form{border-top:1px solid #292d34}
+.fallback-form fieldset{border:0;padding:0;margin:0;min-width:0}
+.fallback-form .target-types{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:18px}
+.fallback-form .save-number{width:100%}
+.fallback-form .page-text{margin-top:12px}
+@media(max-width:1150px){.fallback-form fieldset{grid-column:2;grid-row:1 / span 2}.fallback-form .target-types{margin-top:0}}
+@media(max-width:620px){.fallback-form .target-types{margin-top:18px}}

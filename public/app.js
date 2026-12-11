@@ -78,16 +78,43 @@ function forwardDraft(x){
   phone:routePhoneDraft[x.e164]??(desired.startsWith('+')?desired:'')};
 }
 
+let fallbackDraft={};
+const savedProfile=line=>{const p=routingState?.hours?.[line];if(!p)return null;return {enabled:!!p.enabled,holidays:!!p.holidays,closedToday:!!p.closedDate&&p.closedDate===routingState.today,week:p.week.map(d=>({...d}))}};
+const fallbackLabel=f=>f?'Nach '+f.after+' Sekunden an '+(f.target.startsWith('+')?formatNumber(f.target):targetLabel(f.target)):'Keine Weiterleitung';
+function fallbackState(line){
+ const saved=routingState?.hours?.[line]?.fallback||null,d=fallbackDraft[line]||{};
+ const mode=d.mode||(saved?(saved.target.startsWith('+')?'external':'extension'):'none');
+ return {saved,mode,extension:d.extension||(saved&&!saved.target.startsWith('+')?saved.target:'800'),phone:d.phone??(saved?.target.startsWith('+')?saved.target:''),after:Number(d.after||saved?.after||20)};
+}
+function fallbackChoice(line,f){
+ if(f.mode==='none')return null;
+ const target=f.mode==='extension'?f.extension:normalizeRouteTarget(f.phone,routeExtensions(),lines.map(x=>x.e164));
+ if(f.mode==='external'&&!target.startsWith('+'))throw Error('Bitte eine Handy- oder Festnetznummer eingeben.');
+ if(target===activeRoute(lines.find(x=>x.e164===line)||{}))throw Error('Das Ausweichziel muss sich vom Rufziel unterscheiden.');
+ return {target,after:f.after};
+}
+function fallbackForm(x){
+ const f=fallbackState(x.e164);
+ const disabled=routeBusy||!!routingState?.pending||!routingState?.available||!routingState?.hoursReady||!routingState?.hours?.[x.e164];
+ let unchanged=true;try{const c=fallbackChoice(x.e164,f);unchanged=JSON.stringify(c)===JSON.stringify(f.saved)}catch{unchanged=false}
+ const modes=[['none','Aus'],['extension','Nebenstelle'],['external','Externe Nummer']];
+ return '<form class="fallback-form panel-pad" data-line="'+x.e164+'"><div class="forward-current"><span>Wenn niemand rangeht oder besetzt ist</span><strong>'+esc(routingState?.available?fallbackLabel(f.saved):'Noch nicht abrufbar')+'</strong></div><fieldset '+(disabled?'disabled':'')+'>'+
+  '<div class="target-types fallback-modes">'+modes.map(([v,t])=>'<label class="'+(f.mode===v?'selected':'')+'"><input type="radio" name="fallbackMode" value="'+v+'" '+(f.mode===v?'checked':'')+'> '+t+'</label>').join('')+'</div>'+
+  (f.mode==='extension'?'<label class="field">Ausweich-Telefon<select name="fallbackExtension">'+phoneTargets().map(t=>'<option value="'+t.ext+'" '+(f.extension===t.ext?'selected':'')+'>'+t.ext+' · '+esc(t.label)+'</option>').join('')+'</select></label>':'')+
+  (f.mode==='external'?'<label class="field">Handy- oder Festnetznummer<input type="tel" name="fallbackNumber" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="z. B. 0170 1234567" value="'+esc(f.phone.startsWith('+49')?formatNumber(f.phone):f.phone)+'" required></label>':'')+
+  (f.mode!=='none'?'<label class="field">Weiterleiten nach<select name="fallbackAfter">'+[15,20,25,30].map(n=>'<option value="'+n+'" '+(f.after===n?'selected':'')+'>'+n+' Sekunden Klingeln</option>').join('')+'</select></label>':'')+
+  '<button class="save-number" type="submit" '+(disabled||unchanged?'disabled':'')+'>Speichern</button></fieldset><p class="page-text">Auch bei Besetzt oder wenn das Telefon offline ist. Angenommene Gespräche werden nie weitergeleitet.'+(f.mode==='external'?' Externe Weiterleitungen sind Telekom-Gespräche mit der Fahrdienst-Nummer als Absender.':'')+'</p></form>';
+}
 const forwardCards=()=>'<div class="forward-grid">'+lines.map(x=>{
  const active=activeRoute(x),draft=forwardDraft(x);
  const disabled=routeBusy||routingState?.pending||!routingState?.available;
  let selected;try{selected=choiceTarget(draft.type,draft.extension,draft.phone)}catch{selected=null}
- return '<section class="panel forward-card"><div class="panel-head"><div><div class="eyebrow">RUFZIEL</div><h2>'+esc(x.label)+'</h2><p class="forward-number">'+esc(formatNumber(x.e164))+'</p></div>'+pill(active?'Aktiv bestätigt':'Nicht geprüft',active?'good':'neutral')+'</div><form class="forward-form panel-pad" data-line="'+x.e164+'"><div class="forward-current"><span>Aktuelles Rufziel</span><strong>'+esc(active?targetLabel(active):'Noch nicht abrufbar')+'</strong></div><fieldset '+(disabled?'disabled':'')+'><div class="target-types"><label class="'+(draft.type==='extension'?'selected':'')+'"><input type="radio" name="targetType" value="extension" '+(draft.type==='extension'?'checked':'')+'> Nebenstelle</label><label class="'+(draft.type==='external'?'selected':'')+'"><input type="radio" name="targetType" value="external" '+(draft.type==='external'?'checked':'')+'> Externe Nummer</label></div>'+(draft.type==='extension'?'<label class="field">Ziel-Telefon<select name="extension">'+phoneTargets().map(t=>'<option value="'+t.ext+'" '+(draft.extension===t.ext?'selected':'')+'>'+t.ext+' · '+esc(t.label)+'</option>').join('')+'</select></label>':'<label class="field">Handy- oder Festnetznummer<input type="tel" name="externalNumber" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="z. B. 0170 1234567" value="'+esc(draft.phone)+'" required></label><p class="target-hint">Mit deutscher Vorwahl oder +49 eingeben.</p>')+'<button class="save-number" type="submit" '+(disabled||selected===active||(draft.type==='external'&&!draft.phone.trim())?'disabled':'')+'>Übernehmen</button></fieldset><p class="page-text">Gilt für neue eingehende Anrufe. Deine Öffnungszeiten bleiben aktiv.</p></form></section>';
+ return '<section class="panel forward-card"><div class="panel-head"><div><div class="eyebrow">RUFZIEL</div><h2>'+esc(x.label)+'</h2><p class="forward-number">'+esc(formatNumber(x.e164))+'</p></div>'+pill(active?'Aktiv bestätigt':'Nicht geprüft',active?'good':'neutral')+'</div><form class="forward-form panel-pad" data-line="'+x.e164+'"><div class="forward-current"><span>Aktuelles Rufziel</span><strong>'+esc(active?targetLabel(active):'Noch nicht abrufbar')+'</strong></div><fieldset '+(disabled?'disabled':'')+'><div class="target-types"><label class="'+(draft.type==='extension'?'selected':'')+'"><input type="radio" name="targetType" value="extension" '+(draft.type==='extension'?'checked':'')+'> Nebenstelle</label><label class="'+(draft.type==='external'?'selected':'')+'"><input type="radio" name="targetType" value="external" '+(draft.type==='external'?'checked':'')+'> Externe Nummer</label></div>'+(draft.type==='extension'?'<label class="field">Ziel-Telefon<select name="extension">'+phoneTargets().map(t=>'<option value="'+t.ext+'" '+(draft.extension===t.ext?'selected':'')+'>'+t.ext+' · '+esc(t.label)+'</option>').join('')+'</select></label>':'<label class="field">Handy- oder Festnetznummer<input type="tel" name="externalNumber" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="z. B. 0170 1234567" value="'+esc(draft.phone)+'" required></label><p class="target-hint">Mit deutscher Vorwahl oder +49 eingeben.</p>')+'<button class="save-number" type="submit" '+(disabled||selected===active||(draft.type==='external'&&!draft.phone.trim())?'disabled':'')+'>Übernehmen</button></fieldset><p class="page-text">Gilt für neue eingehende Anrufe. Deine Öffnungszeiten bleiben aktiv.</p></form>'+fallbackForm(x)+'</section>';
 }).join('')+'</div>';
 const forwardView=()=>head('Weiterleitungen','Für jede Firma zwischen interner Nebenstelle und externer Rufnummer wählen.')+
  '<div class="forward-info"><span class="status-dot"></span><span>'+esc(routingState?.pending?'Änderung wird übernommen · dies dauert bis zu einer Minute.':routingState?.available?'Aktive Rufziele werden direkt in Asterisk geprüft.':routingState?.note||'Rufziele werden geladen …')+'</span></div>'+
  '<p class="forward-message" role="status" aria-live="polite">'+esc(routeMessage)+'</p>'+forwardCards()+
- panel('Weitere Regeln','<div class="panel-pad"><p class="page-text">Die eingestellten Öffnungszeiten gelten auch für externe Rufziele. Regeln für Besetzt und Nichtmelden folgen als nächster Schritt.</p></div>');
+ panel('Weitere Regeln','<div class="panel-pad"><p class="page-text">Öffnungszeiten und Feiertage gelten auch für externe Rufziele und für die Weiterleitung bei Nichtmelden. Außerhalb der Öffnungszeiten hören Anrufer die Geschlossen-Ansage.</p></div>');
 
 
 const weekNames=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
@@ -271,7 +298,8 @@ async function loadRoutes(){
   const last=routingState.lastRequest;
   if(last?.id&&last.id===window.pendingRouteId&&!routingState.pending){
    routeBusy=false;routeMessage=last.message;
-   if(last.state==='applied'){routeDraft={};if(window.pendingHoursLine)delete hoursDraft[window.pendingHoursLine]}
+   if(last.state==='applied'){routeDraft={};if(window.pendingHoursLine)delete hoursDraft[window.pendingHoursLine];if(window.pendingFallbackLine)delete fallbackDraft[window.pendingFallbackLine]}
+   window.pendingFallbackLine=null;
    if(window.pendingVoiceLine){
     voiceMessage=last.message;
     if(last.state==='applied'&&window.pendingVoiceDefault){
@@ -283,7 +311,7 @@ async function loadRoutes(){
    window.pendingHoursLine=null;
    window.pendingRouteId=null;
   }
-  if(['#forwards','#hours','#numbers'].includes(location.hash)&&document.body.classList.contains('authenticated')&&!document.activeElement?.closest('.forward-form')&&!document.activeElement?.closest('.hours-form')&&!document.activeElement?.closest('.announcement-form')&&!document.activeElement?.closest('.number-profile-form')&&document.querySelector('audio')?.paused!==false)render();
+  if(['#forwards','#hours','#numbers'].includes(location.hash)&&document.body.classList.contains('authenticated')&&!document.activeElement?.closest('.forward-form')&&!document.activeElement?.closest('.fallback-form')&&!document.activeElement?.closest('.hours-form')&&!document.activeElement?.closest('.announcement-form')&&!document.activeElement?.closest('.number-profile-form')&&document.querySelector('audio')?.paused!==false)render();
  }catch{routingState={available:false,note:'Rufziele derzeit nicht abrufbar.'};if(['#forwards','#hours','#numbers'].includes(location.hash))render()}
  finally{routesLoading=false}
 }
@@ -338,10 +366,38 @@ document.addEventListener('submit',async e=>{
  if(profile.week.some(d=>d.start>=d.end)){routeMessage='Die Endzeit muss nach der Startzeit liegen. Nachtzeiten bitte auf zwei Tage aufteilen.';hoursDraft[line]=profile;render();return}
  hoursDraft[line]=profile;routeBusy=true;routeMessage='Öffnungszeiten werden übernommen …';render();
  try{
-  const result=await api('/api/pbx/hours',{method:'POST',body:JSON.stringify({revision:routingState.revision,line,profile})});
+  const fallback=routingState?.hours?.[line]?.fallback;
+  const result=await api('/api/pbx/hours',{method:'POST',body:JSON.stringify({revision:routingState.revision,line,profile:fallback?{...profile,fallback}:profile})});
   window.pendingRouteId=result.id;window.pendingHoursLine=line;routeMessage=result.message;await loadRoutes();
  }catch(err){routeBusy=false;routeMessage=err.message;await loadRoutes()}
  if(location.hash==='#hours')render();
+});
+
+function readFallbackForm(form){
+ const line=form.dataset.line,d={...(fallbackDraft[line]||{})};
+ d.mode=form.elements.fallbackMode.value;
+ if(form.elements.fallbackExtension)d.extension=form.elements.fallbackExtension.value;
+ if(form.elements.fallbackNumber)d.phone=form.elements.fallbackNumber.value;
+ if(form.elements.fallbackAfter)d.after=Number(form.elements.fallbackAfter.value);
+ fallbackDraft[line]=d;return line;
+}
+main.addEventListener('input',e=>{const form=e.target.closest('.fallback-form');if(!form)return;const line=readFallbackForm(form);
+ const f=fallbackState(line);let same=true;try{same=JSON.stringify(fallbackChoice(line,f))===JSON.stringify(f.saved)}catch{same=false}
+ form.querySelector('[type=submit]').disabled=routeBusy||!!routingState?.pending||same||(f.mode==='external'&&!f.phone.trim())});
+main.addEventListener('change',e=>{const form=e.target.closest('.fallback-form');if(!form)return;readFallbackForm(form);if(['fallbackMode','fallbackAfter','fallbackExtension'].includes(e.target.name))render()});
+document.addEventListener('submit',async e=>{
+ if(!e.target.matches('.fallback-form'))return;
+ e.preventDefault();
+ if(routeBusy||routingState?.pending||!routingState?.available||!routingState?.hoursReady)return;
+ const line=readFallbackForm(e.target),profile=savedProfile(line);
+ if(!profile)return;
+ let fallback;try{fallback=fallbackChoice(line,fallbackState(line))}catch(err){routeMessage=err.message;render();return}
+ routeBusy=true;routeMessage='Weiterleitung bei Nichtmelden wird übernommen …';render();
+ try{
+  const result=await api('/api/pbx/hours',{method:'POST',body:JSON.stringify({revision:routingState.revision,line,profile:{...profile,fallback}})});
+  window.pendingRouteId=result.id;window.pendingFallbackLine=line;routeMessage=result.message;await loadRoutes();
+ }catch(err){routeBusy=false;routeMessage=err.message;await loadRoutes()}
+ if(location.hash==='#forwards')render();
 });
 
 main.addEventListener('input',e=>{

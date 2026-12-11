@@ -53,6 +53,13 @@ env.input={enabled:false,closedToday:false,week};
 assert(!('holidays' in vm.runInContext('validateHours(input)',env)));
 env.input={enabled:false,closedToday:false,holidays:'ja',week};
 assert.throws(()=>vm.runInContext('validateHours(input)',env),/Feiertag/);
+env.allowedLines=['+4960316868187','+4960316843466','+4960316871811'];env.allowedExtensions=['100','101','102','800'];
+env.input={enabled:false,closedToday:false,week,fallback:{target:'0170 5996911',after:20}};
+assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('validateHours(input)',env).fallback)),{target:'+491705996911',after:20});
+for(const fallback of [{target:'0170 5996911',after:12},{target:'06031 6843466',after:20},{target:'0170 5996911'},{target:'0900 123456',after:20}]){
+ env.input={enabled:false,closedToday:false,week,fallback};
+ assert.throws(()=>vm.runInContext('validateHours(input)',env));
+}
 console.log('Hours UI, draft migration and server validation tests passed.');
 
 const audioCode=server.slice(server.indexOf('function audioRange('),server.indexOf('function todayBerlin()'));

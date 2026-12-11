@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from zoneinfo import ZoneInfo
-from route_targets import normalize_target, dial_app
+from route_targets import normalize_target, dial_app, RING_SECONDS
 
 TZ = ZoneInfo('Europe/Berlin')
 DAY_NAMES = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
@@ -78,6 +78,11 @@ def validate_profile(raw):
     if type(holidays) is not bool:
         raise ValueError('Ungültige Feiertagseinstellung.')
     profile = {'enabled': raw['enabled'], 'closedDate': closed, 'week': clean}
+    fallback = raw.get('fallback')
+    if fallback is not None:
+        if not isinstance(fallback, dict) or set(fallback) != {'target', 'after'} or fallback['after'] not in RING_SECONDS or type(fallback['after']) is not int:
+            raise ValueError('Ungültige Weiterleitung bei Nichtmelden.')
+        profile['fallback'] = {'target': normalize_target(fallback['target']), 'after': fallback['after']}
     # Only stored when switched on, so existing plans keep their exact dialplan and revision.
     if holidays:
         profile['holidays'] = True
@@ -111,7 +116,10 @@ def compile_program(line, extension, profile, sound_index, today=None):
     if not re.fullmatch(r'\+49\d{7,13}', line) or sound_index not in (1, 2, 3):
         raise ValueError('Ungültiges Rufziel.')
     holidays = profile.get('holidays', False)
-    if not profile['enabled'] and not profile['closedDate'] and not holidays:
+    fallback = profile.get('fallback')
+    if fallback and fallback['target'] == extension:
+        raise ValueError('Das Ausweichziel muss sich vom Rufziel unterscheiden.')
+    if not profile['enabled'] and not profile['closedDate'] and not holidays and not fallback:
         return dial_app(extension), None, []
     identity = [line, extension, profile]
     holiday_dates = []
@@ -140,7 +148,15 @@ def compile_program(line, extension, profile, sound_index, today=None):
     closed_priority = len(program) + 1
     program.extend(['Answer()', 'Wait(1)', f'Playback(custom/tariq-closed-{sound_index})', 'Hangup()'])
     open_priority = len(program) + 1
-    program.extend([dial_app(extension), 'Return()'])
+    if fallback:
+        # Busy, unavailable or not answered within the ring time: ring the fallback.
+        # An answered call never reaches the second Dial.
+        dollar = chr(36)
+        program.extend([dial_app(extension, fallback['after']),
+                        'GotoIf(' + dollar + '[' + dollar + '{DIALSTATUS}=ANSWER]?' + str(open_priority + 3) + ')',
+                        dial_app(fallback['target']), 'Return()'])
+    else:
+        program.extend([dial_app(extension), 'Return()'])
     program = [value.replace('?CLOSED)', '?' + str(closed_priority) + ')')
                     .replace('?OPEN)', '?' + str(open_priority) + ')')
                     .replace('Goto(OPEN)', 'Goto(' + str(open_priority) + ')') for value in program]

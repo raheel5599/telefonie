@@ -159,7 +159,13 @@ function validateHours(raw){
   return {enabled:day.enabled,start:day.start,end:day.end};
  });
  if(raw.holidays!==undefined&&typeof raw.holidays!=='boolean')throw Error('Ungültige Feiertagseinstellung.');
- return {enabled:raw.enabled,closedDate:raw.closedToday?todayBerlin():null,week,...(raw.holidays?{holidays:true}:{})};
+ let fallback=null;
+ if(raw.fallback!==undefined&&raw.fallback!==null){
+  const f=raw.fallback;
+  if(!f||typeof f!=='object'||Array.isArray(f)||Object.keys(f).sort().join()!=='after,target'||![15,20,25,30].includes(f.after))throw Error('Ungültige Weiterleitung bei Nichtmelden.');
+  fallback={target:normalizeRouteTarget(f.target,allowedExtensions,allowedLines),after:f.after};
+ }
+ return {enabled:raw.enabled,closedDate:raw.closedToday?todayBerlin():null,week,...(raw.holidays?{holidays:true}:{}),...(fallback?{fallback}:{})};
 }
 
 function readRouting(){

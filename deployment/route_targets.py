@@ -26,23 +26,29 @@ def normalize_target(raw):
         raise ValueError('Eine eigene Firmennummer kann nicht als externes Rufziel verwendet werden.')
     return value
 
-def dial_app(raw):
+RING_SECONDS = (15, 20, 25, 30)
+
+def dial_app(raw, seconds=30):
     target = normalize_target(raw)
+    if seconds not in RING_SECONDS:
+        raise ValueError('Ungültige Klingeldauer.')
     if target in BROWSER_EXTENSIONS:
-        return 'Dial(Local/' + target + '@tariq-browser-incoming/n,30)'
+        return 'Dial(Local/' + target + '@tariq-browser-incoming/n,' + str(seconds) + ')'
     if target in EXTENSIONS:
-        return 'Dial(PJSIP/' + target + ',30)'
+        return 'Dial(PJSIP/' + target + ',' + str(seconds) + ')'
     national = '0' + target[3:]
-    return 'Dial(Local/' + national + '@outbound-de/n,30)'
+    return 'Dial(Local/' + national + '@outbound-de/n,' + str(seconds) + ')'
 
 def target_from_dial(app):
-    browser = re.fullmatch(r'Dial\(Local/(8[01][0-9])@tariq-browser-incoming/n,30\)',app)
+    # Ring time other than 30 s only occurs inside generated tariq-hours contexts
+    # (primary target before a no-answer fallback); incoming rules keep 30 s.
+    browser = re.fullmatch(r'Dial\(Local/(8[01][0-9])@tariq-browser-incoming/n,(?:15|20|25|30)\)',app)
     if browser:
         return browser[1]
-    match = re.fullmatch(r'Dial\(PJSIP/(100|101|102),30\)', app)
+    match = re.fullmatch(r'Dial\(PJSIP/(100|101|102),(?:15|20|25|30)\)', app)
     if match:
         return match[1]
-    match = re.fullmatch(r'Dial\(Local/(0[0-9]{6,11})@outbound-de/n,30\)', app)
+    match = re.fullmatch(r'Dial\(Local/(0[0-9]{6,11})@outbound-de/n,(?:15|20|25|30)\)', app)
     if match:
         return normalize_target(match[1])
     return None

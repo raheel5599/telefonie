@@ -18,7 +18,7 @@ assert(html.includes('value="100" selected'));
 vm.runInContext("routingState.pending={id:'x'}",ctx);
 html=vm.runInContext('screens.forwards()',ctx);
 assert(html.includes('Änderung wird übernommen'));
-assert.equal((html.match(/<button class="save-number" type="submit" disabled/g)||[]).length,3);
+assert.equal((html.match(/<button class="save-number" type="submit" disabled/g)||[]).length,6); // 3 Rufziele + 3 Ausweichziele
 
 const server=fs.readFileSync('server.mjs','utf8');
 const code=server.slice(server.indexOf('function readRouting()'),server.indexOf('const files='));
